@@ -1408,6 +1408,7 @@ class NotesApp:
         if self.note_font_name not in NOTE_FONTS:
             self.note_font_name = "Consolas"
         self.f_note = self.make_note_font(self.note_font_name)
+        self.f_task = self.f_note       # a mesma fonte vale para anotações e listas
         self.note_editing, self.note_pos = False, 0
         self.note_anchor, self.note_undo = None, []
         self.note_follow, self._nl_key, self._nl_val = False, None, None
@@ -1430,6 +1431,7 @@ class NotesApp:
         root.title(APP_TITLE)
         root.overrideredirect(True)
         root.attributes("-topmost", True)
+        root.after(150, self.show_in_taskbar)
         self.transparent = True
         try:
             root.attributes("-transparentcolor", KEY_HEX)
@@ -1720,6 +1722,23 @@ class NotesApp:
         self.draw_footer()
 
     # ───────── tick (animações + timer)
+    def show_in_taskbar(self):
+        """Janela sem borda (overrideredirect) some da barra de tarefas; no Windows marcamos o estilo de janela de aplicativo."""
+        if sys.platform != "win32":
+            return
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW = -20, 0x00040000, 0x00000080
+            hwnd = user32.GetParent(self.root.winfo_id())
+            style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+            style = (style & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW
+            user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style)
+            self.root.withdraw()                  # o Windows só reconhece a mudança ao reexibir a janela
+            self.root.after(30, self.root.deiconify)
+        except Exception:
+            pass
+
     def tick(self):
         try:
             now = time.time()
@@ -2713,8 +2732,8 @@ class NotesApp:
         self.note_font_name = name
         self.store.data["fonte_nota"] = name
         self.store.save()
-        self.f_note = self.make_note_font(name)
-        self.flash(f"Fonte das anotações: {name}")
+        self.f_note = self.f_task = self.make_note_font(name)
+        self.flash(f"Fonte: {name}")
         self.draw()
 
     def post_palette(self):
